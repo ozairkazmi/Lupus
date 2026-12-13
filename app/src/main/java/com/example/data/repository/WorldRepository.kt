@@ -329,9 +329,9 @@ class WorldRepository(
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
         return try {
             val starterWorlds = listOf(
-                Triple("Technology World", "AI, robotics, open-source software, and the future of computing.", "Technology"),
+                Triple("Technology World", "Computing systems, hardware design, and open-source software.", "Technology"),
                 Triple("Science World", "Space exploration, physics, biotech, and empirical breakthroughs.", "Science"),
-                Triple("Education World", "Reimagining learning, classrooms, tools, and global mentorship.", "Education"),
+                Triple("Education World", "Reimagining learning, classrooms, tools, and human mentorship.", "Education"),
                 Triple("Creativity World", "Visual design, architecture, writing, and digital craft.", "Creativity"),
                 Triple("Music World", "Production, live soundscapes, theory, and independent artists.", "Music"),
                 Triple("Business World", "Founders, sustainable models, product strategy, and leadership.", "Business"),
@@ -359,15 +359,15 @@ class WorldRepository(
                 worldIds.add(ref.id to name)
             }
 
-            // Create the signature connected-branch topic: "Will AI change education?"
+            // Create the signature connected-branch topic for human education
             val eduWorld = worldIds.first { it.second == "Education World" }
             val topicRef = db.collection("world_topics").document()
             topicRef.set(
                 mapOf(
                     "worldId" to eduWorld.first,
                     "worldName" to eduWorld.second,
-                    "title" to "Will AI change education?",
-                    "summary" to "Explore how intelligent tools reshape classrooms, student agency, and the role of educators.",
+                    "title" to "How should human mentorship evolve in the classroom?",
+                    "summary" to "Explore how hands-on learning, student agency, and dedicated mentorship shape future schools.",
                     "creatorId" to uid,
                     "creatorUsername" to author.username,
                     "branchesCount" to 4L,

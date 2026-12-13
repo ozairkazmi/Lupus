@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -96,6 +97,7 @@ fun OrbitHomeFeedScreen(
     onOpenProfile: () -> Unit,
     onOpenExplore: () -> Unit,
 ) {
+    val context = LocalContext.current
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedStory by remember { mutableStateOf<ShowcaseStory?>(null) }
@@ -225,8 +227,11 @@ fun OrbitHomeFeedScreen(
                             modifier = Modifier
                                 .width(72.dp)
                                 .clickable {
-                                    if (story.isCommunity) onOpenExplore()
-                                    else selectedStory = story
+                                    when {
+                                        story.isSelf -> state.navigateTo(OrbitDestination.CREATE)
+                                        story.isCommunity -> onOpenExplore()
+                                        else -> selectedStory = story
+                                    }
                                 }
                         ) {
                             Box(contentAlignment = Alignment.BottomEnd) {
@@ -268,16 +273,68 @@ fun OrbitHomeFeedScreen(
                 }
             }
 
-            // Clean Editorial Post Cards
-            items(filteredPosts, key = { it.id }) { post ->
-                OrbitFeedPostCard(
-                    post = post,
-                    onLike = { state.toggleLike(post.id) },
-                    onComment = { onOpenComments(post) },
-                    onBookmark = { state.toggleBookmark(post.id) },
-                    onAuthorClick = onOpenProfile,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+            // Clean Editorial Post Cards or Friendly Human-First Empty State
+            if (filteredPosts.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(26.dp),
+                        color = OrbitCreamCard,
+                        border = BorderStroke(1.dp, OrbitCreamOutline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 20.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            OrbitOrbitalAvatar(
+                                displayName = state.profile.displayName.ifEmpty { "Orbit" },
+                                size = 64.dp,
+                                hasActiveRing = true
+                            )
+                            Text(
+                                text = if (searchQuery.isNotEmpty()) "No posts found" else "No posts in your orbit yet",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = OrbitWarmInk,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = if (searchQuery.isNotEmpty())
+                                    "No posts match \"$searchQuery\". Try another creator name or topic."
+                                else
+                                    "ORBIT is strictly human-only. Every post originates from a real registered member. Be the first to share your sunlit thoughts, photos, or start a discussion.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = OrbitWarmInkMuted,
+                                textAlign = TextAlign.Center
+                            )
+                            if (searchQuery.isEmpty()) {
+                                Button(
+                                    onClick = { state.navigateTo(OrbitDestination.CREATE) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = OrbitSunsetOrange),
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Be the First to Post", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(filteredPosts, key = { it.id }) { post ->
+                    OrbitFeedPostCard(
+                        post = post,
+                        onLike = { state.toggleLike(post.id, context) },
+                        onComment = { onOpenComments(post) },
+                        onBookmark = { state.toggleBookmark(post.id, context) },
+                        onAuthorClick = onOpenProfile,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
             }
         }
     }
@@ -446,6 +503,27 @@ fun OrbitFeedPostCard(
                 }
             }
 
+            if (post.pollOptions.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    post.pollOptions.forEach { option ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = OrbitWarmCream,
+                            border = BorderStroke(1.dp, OrbitCreamOutline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = option,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = OrbitWarmInk,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             // Action Row: Like, Comment, Share, Bookmark
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -544,6 +622,7 @@ fun OrbitExploreScreen(
     onOpenComments: (ShowcasePost) -> Unit,
     onOpenProfile: () -> Unit,
 ) {
+    val context = LocalContext.current
     val categories = listOf("For You", "Communities", "Topics", "Trends")
     var selectedCategory by rememberSaveable { mutableStateOf("For You") }
     var showSearch by rememberSaveable { mutableStateOf(false) }
@@ -814,7 +893,7 @@ fun OrbitExploreScreen(
                                                 )
                                                 if (community.joined) {
                                                     OutlinedButton(
-                                                        onClick = { state.toggleJoinCommunity(community.id) },
+                                                        onClick = { state.toggleJoinCommunity(community.id, context) },
                                                         border = BorderStroke(1.dp, OrbitSunsetOrange),
                                                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
                                                     ) {
@@ -822,7 +901,7 @@ fun OrbitExploreScreen(
                                                     }
                                                 } else {
                                                     Button(
-                                                        onClick = { state.toggleJoinCommunity(community.id) },
+                                                        onClick = { state.toggleJoinCommunity(community.id, context) },
                                                         colors = ButtonDefaults.buttonColors(containerColor = OrbitCoral),
                                                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
                                                     ) {
@@ -850,15 +929,47 @@ fun OrbitExploreScreen(
                 )
             }
 
-            items(trendingPosts, key = { "trend_${it.id}" }) { post ->
-                OrbitFeedPostCard(
-                    post = post,
-                    onLike = { state.toggleLike(post.id) },
-                    onComment = { onOpenComments(post) },
-                    onBookmark = { state.toggleBookmark(post.id) },
-                    onAuthorClick = onOpenProfile,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+            if (trendingPosts.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = OrbitCreamCard,
+                        border = BorderStroke(1.dp, OrbitCreamOutline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 6.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "No trending posts yet",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = OrbitWarmInk
+                            )
+                            Text(
+                                text = "As real people join and share their perspectives, popular discussions will trend here.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = OrbitWarmInkMuted,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(trendingPosts, key = { "trend_${it.id}" }) { post ->
+                    OrbitFeedPostCard(
+                        post = post,
+                        onLike = { state.toggleLike(post.id, context) },
+                        onComment = { onOpenComments(post) },
+                        onBookmark = { state.toggleBookmark(post.id, context) },
+                        onAuthorClick = onOpenProfile,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
             }
         }
     }
@@ -873,13 +984,13 @@ fun OrbitExploreScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Topic: \"How should creative tools evolve in 2027?\"",
+                        "Topic: \"How should human creative tools evolve in 2027?\"",
                         style = MaterialTheme.typography.titleSmall,
                         color = OrbitPeach
                     )
-                    BranchPreviewPill("Tactile Craft", "Tools should feel physical, calm, and joyful.", OrbitSunsetOrange)
-                    BranchPreviewPill("Ambient AI", "Quiet assistance without cluttered menus.", OrbitCoral)
-                    BranchPreviewPill("Shared Spaces", "Real-time co-creation across time zones.", OrbitSoftPink)
+                    BranchPreviewPill("Tactile Craft", "Physical tools, tactile materials, and organic workflows.", OrbitSunsetOrange)
+                    BranchPreviewPill("Human Agency", "Deep focus and craftsmanship without automated noise.", OrbitCoral)
+                    BranchPreviewPill("Shared Spaces", "Real-time human co-creation across time zones.", OrbitSoftPink)
                 }
             },
             confirmButton = {
@@ -910,5 +1021,5 @@ private fun BranchPreviewPill(title: String, subtitle: String, accent: Color) {
 }
 
 private fun formatCompactCount(value: Int): String {
-    return if (value >= 1000) String.format("%.1fK", value / 1000f) else value.toString()
+    return if (value >= 1000) String.format(java.util.Locale.US, "%.1fK", value / 1000f) else value.toString()
 }

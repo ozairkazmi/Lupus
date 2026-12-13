@@ -23,12 +23,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.OrbitCoral
@@ -41,8 +43,13 @@ import com.example.ui.theme.OrbitWarmInkMuted
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OrbitShowcaseApp() {
+    val context = LocalContext.current
     val state = remember { OrbitShowcaseState() }
     var activeCommentPostId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        state.initializeFromContext(context)
+    }
 
     BackHandler(enabled = state.currentDestination != OrbitDestination.WELCOME) {
         when (state.currentDestination) {
@@ -61,8 +68,10 @@ fun OrbitShowcaseApp() {
             when (destination) {
                 OrbitDestination.WELCOME -> {
                     OrbitWelcomeScreen(
-                        onGetStarted = { state.navigateTo(OrbitDestination.HOME) },
-                        onSignIn = { state.navigateTo(OrbitDestination.HOME) }
+                        currentRegisteredName = state.profile.displayName,
+                        onContinueWithName = { name ->
+                            state.signInOrRegisterHuman(name, context)
+                        }
                     )
                 }
 
@@ -87,8 +96,8 @@ fun OrbitShowcaseApp() {
                 OrbitDestination.CREATE -> {
                     OrbitCreatePostScreen(
                         onBack = { state.navigateTo(state.previousTab) },
-                        onNextPublish = { text, mode, audience, res, uri ->
-                            state.publishNewPost(text, mode, audience, res, uri)
+                        onNextPublish = { text, mode, audience, res, uri, pollOptions ->
+                            state.publishNewPost(text, mode, audience, res, uri, pollOptions, context)
                         }
                     )
                 }
@@ -155,7 +164,7 @@ fun OrbitShowcaseApp() {
                 }
                 if (commentPost.sampleComments.isEmpty()) {
                     Text(
-                        "Be the first to share a warm note.",
+                        "No comments yet • Be the first to share a warm note.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = OrbitWarmInkMuted
                     )
@@ -175,7 +184,7 @@ fun OrbitShowcaseApp() {
                     Button(
                         onClick = {
                             if (newComment.isNotBlank()) {
-                                state.addComment(commentPost.id, newComment)
+                                state.addComment(commentPost.id, newComment, context)
                                 newComment = ""
                             }
                         },

@@ -138,22 +138,22 @@ class LocalGuestOrbitStore(
         val wTech = World(
             id = "world_tech",
             name = "Technology World",
-            description = "AI, robotics, open-source software, and the future of computing.",
+            description = "Computing systems, hardware design, and open-source software.",
             category = "Technology",
             creatorId = guestId,
             membersCount = 1,
-            topicsCount = 1,
+            topicsCount = 0,
             createdAt = now,
             updatedAt = now
         )
         val wEdu = World(
             id = "world_edu",
             name = "Education World",
-            description = "Reimagining learning, classrooms, tools, and global mentorship.",
+            description = "Reimagining learning, classrooms, tools, and human mentorship.",
             category = "Education",
             creatorId = guestId,
             membersCount = 1,
-            topicsCount = 1,
+            topicsCount = 0,
             createdAt = now,
             updatedAt = now
         )
@@ -204,239 +204,18 @@ class LocalGuestOrbitStore(
         worldsFlow.value = listOf(wEdu, wTech, wSci, wCre, wMusic, wBiz)
         followedWorldIdsFlow.value = setOf(wEdu.id, wTech.id)
 
-        val topicAiEdu = WorldTopic(
-            id = "topic_ai_edu",
-            worldId = wEdu.id,
-            worldName = wEdu.name,
-            title = "Will AI change education?",
-            summary = "Explore how intelligent tools reshape classrooms, student agency, and the role of educators.",
-            creatorId = guestId,
-            creatorUsername = cleanHandle,
-            branchesCount = 4,
-            contributionsCount = 2,
-            createdAt = now,
-            updatedAt = now
-        )
-        val topicFrontier = WorldTopic(
-            id = "topic_open_models",
-            worldId = wTech.id,
-            worldName = wTech.name,
-            title = "Open-source vs closed frontier models",
-            summary = "Comparing transparency, safety governance, and community innovation.",
-            creatorId = guestId,
-            creatorUsername = cleanHandle,
-            branchesCount = 2,
-            contributionsCount = 0,
-            createdAt = now,
-            updatedAt = now
-        )
-        topicsFlow.value = listOf(topicAiEdu, topicFrontier)
-
-        val b1 = TopicBranch(
-            id = "branch_improve",
-            topicId = topicAiEdu.id,
-            worldId = wEdu.id,
-            stanceTitle = "AI will improve education",
-            description = "Personalized tutoring and instant feedback unlock mastery for every learner.",
-            accentType = "pro",
-            creatorId = guestId,
-            creatorUsername = cleanHandle,
-            votesCount = 4,
-            contributionsCount = 1,
-            createdAt = now,
-            updatedAt = now
-        )
-        val b2 = TopicBranch(
-            id = "branch_problems",
-            topicId = topicAiEdu.id,
-            worldId = wEdu.id,
-            stanceTitle = "AI will create new problems",
-            description = "Over-reliance on automated answers risks weakening critical thinking and equity.",
-            accentType = "caution",
-            creatorId = guestId,
-            creatorUsername = cleanHandle,
-            votesCount = 3,
-            contributionsCount = 0,
-            createdAt = now,
-            updatedAt = now
-        )
-        val b3 = TopicBranch(
-            id = "branch_support",
-            topicId = topicAiEdu.id,
-            worldId = wEdu.id,
-            stanceTitle = "AI should support teachers",
-            description = "Automating grading and prep frees educators for deeper human mentorship.",
-            accentType = "support",
-            parentBranchId = b1.id,
-            creatorId = guestId,
-            creatorUsername = cleanHandle,
-            votesCount = 3,
-            contributionsCount = 1,
-            createdAt = now,
-            updatedAt = now
-        )
-        val b4 = TopicBranch(
-            id = "branch_preserve",
-            topicId = topicAiEdu.id,
-            worldId = wEdu.id,
-            stanceTitle = "AI should not replace teachers",
-            description = "Empathy, classroom community, and lived inspiration remain irreducibly human.",
-            accentType = "preserve",
-            parentBranchId = b1.id,
-            creatorId = guestId,
-            creatorUsername = cleanHandle,
-            votesCount = 2,
-            contributionsCount = 0,
-            createdAt = now,
-            updatedAt = now
-        )
-        val b5 = TopicBranch(
-            id = "branch_oss_pro",
-            topicId = topicFrontier.id,
-            worldId = wTech.id,
-            stanceTitle = "Open ecosystems accelerate safety",
-            description = "Shared auditing uncovers flaws faster than closed teams.",
-            accentType = "pro",
-            creatorId = guestId,
-            creatorUsername = cleanHandle,
-            votesCount = 2,
-            contributionsCount = 0,
-            createdAt = now,
-            updatedAt = now
-        )
-        val b6 = TopicBranch(
-            id = "branch_oss_caution",
-            topicId = topicFrontier.id,
-            worldId = wTech.id,
-            stanceTitle = "Gated releases prevent misuse",
-            description = "Staged access allows safeguards to mature before broad release.",
-            accentType = "caution",
-            creatorId = guestId,
-            creatorUsername = cleanHandle,
-            votesCount = 1,
-            contributionsCount = 0,
-            createdAt = now,
-            updatedAt = now
-        )
-        branchesFlow.value = listOf(b1, b2, b3, b4, b5, b6)
-
-        branchContribsFlow.value = listOf(
-            BranchContribution(
-                id = "contrib_1",
-                branchId = b1.id,
-                topicId = topicAiEdu.id,
-                worldId = wEdu.id,
-                authorId = guestId,
-                authorUsername = cleanHandle,
-                authorDisplayName = cleanName,
-                content = "Adaptive practice lets learners revisit tricky fundamentals at their own pace without classroom pressure.",
-                upvotesCount = 1,
-                createdAt = now,
-                updatedAt = now
-            ),
-            BranchContribution(
-                id = "contrib_2",
-                branchId = b3.id,
-                topicId = topicAiEdu.id,
-                worldId = wEdu.id,
-                authorId = guestId,
-                authorUsername = cleanHandle,
-                authorDisplayName = cleanName,
-                content = "Drafting rubrics and summarizing formative quizzes can save hours every week for small-group coaching.",
-                upvotesCount = 1,
-                createdAt = now,
-                updatedAt = now
-            )
-        )
-
-        val starterCircle = Circle(
-            id = "circle_orbit_builders",
-            name = "Orbit Builders",
-            description = "Designers, developers, and curious thinkers sharing prototypes and fresh workflows.",
-            category = "Creativity & Product",
-            rules = listOf("Be constructive and kind", "Share work-in-progress openly"),
-            creatorId = guestId,
-            creatorUsername = cleanHandle,
-            moderatorIds = listOf(guestId),
-            membersCount = 1,
-            createdAt = now,
-            updatedAt = now
-        )
-        circlesFlow.value = listOf(starterCircle)
-        circleMembersFlow.value = listOf(
-            CircleMember(
-                id = guestId,
-                circleId = starterCircle.id,
-                userId = guestId,
-                username = cleanHandle,
-                displayName = cleanName,
-                role = "owner",
-                status = "active",
-                createdAt = now
-            )
-        )
-
-        val starterLoop = OpenLoop(
-            id = "loop_social_future",
-            title = "Reimagining calm, chronological social spaces",
-            prompt = "What makes an online community feel energizing instead of exhausting? Add your idea to the loop.",
-            creatorId = guestId,
-            creatorUsername = cleanHandle,
-            creatorDisplayName = cleanName,
-            contributorsCount = 1,
-            contributionsCount = 1,
-            followersCount = 1,
-            createdAt = now,
-            updatedAt = now
-        )
-        loopsFlow.value = listOf(starterLoop)
-        followedLoopIdsFlow.value = setOf(starterLoop.id)
-        loopContribsFlow.value = listOf(
-            LoopContribution(
-                id = "lcontrib_1",
-                loopId = starterLoop.id,
-                authorId = guestId,
-                authorUsername = cleanHandle,
-                authorDisplayName = cleanName,
-                content = "Organizing complex debates into connected perspective branches keeps nuance visible without endless scrolling.",
-                votesCount = 1,
-                createdAt = now
-            )
-        )
-
-        val welcomePost = Post(
-            id = "post_guest_welcome",
-            authorId = guestId,
-            authorUsername = cleanHandle,
-            authorDisplayName = cleanName,
-            postType = "poll",
-            text = "Just entered Orbit Guest Mode! Which World should we explore first? #Orbit #Worlds #AI",
-            worldId = wTech.id,
-            worldName = wTech.name,
-            pollQuestion = "Which Orbit space are you most excited to build in?",
-            pollOptions = listOf("Technology World", "Education World", "Open Loops", "Interest Circles"),
-            pollVoteCounts = listOf(0L, 0L, 0L, 0L),
-            createdAt = now,
-            updatedAt = now
-        )
-        postsFlow.value = listOf(welcomePost)
-        profileFlow.value = me.copy(postsCount = 1)
+        // Strictly human-only: start with zero fake topics, branches, circles, posts or notifications
+        topicsFlow.value = emptyList()
+        branchesFlow.value = emptyList()
+        branchContribsFlow.value = emptyList()
+        circlesFlow.value = emptyList()
+        circleMembersFlow.value = emptyList()
+        loopsFlow.value = emptyList()
+        loopContribsFlow.value = emptyList()
+        postsFlow.value = emptyList()
+        profileFlow.value = me.copy(postsCount = 0)
         otherProfilesFlow.value = listOf(profileFlow.value!!)
-
-        notificationsFlow.value = listOf(
-            OrbitNotification(
-                id = "notif_guest_welcome",
-                recipientId = guestId,
-                actorId = guestId,
-                actorUsername = cleanHandle,
-                actorDisplayName = cleanName,
-                type = "world",
-                targetId = wEdu.id,
-                message = "Welcome to Guest Mode! Your posts, Worlds, drafts, and notes are saved locally on this device.",
-                read = false,
-                createdAt = now
-            )
-        )
+        notificationsFlow.value = emptyList()
     }
 
     // ---- OrbitProfileSource ----

@@ -1,11 +1,14 @@
 package com.example.ui.showcase
 
+import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.R
+import com.example.data.repository.OrbitDataSanitizer
+import com.example.data.repository.OrbitHumanStorage
 
 enum class OrbitDestination {
     WELCOME,
@@ -29,17 +32,18 @@ data class ShowcasePost(
     val id: String,
     val authorName: String,
     val username: String,
-    val isVerified: Boolean,
+    val isVerified: Boolean = false,
     val timestamp: String,
     val caption: String,
     @DrawableRes val imageRes: Int? = null,
     val imageUri: String? = null,
     val worldTag: String? = null,
-    val likes: Int,
-    val comments: Int,
+    val likes: Int = 0,
+    val comments: Int = 0,
     val isLiked: Boolean = false,
     val isBookmarked: Boolean = false,
     val sampleComments: List<Pair<String, String>> = emptyList(),
+    val pollOptions: List<String> = emptyList(),
 )
 
 data class ShowcaseCommunity(
@@ -64,14 +68,14 @@ data class ShowcaseInboxItem(
 )
 
 data class ShowcaseProfile(
-    val displayName: String = "Aria Solis",
-    val username: String = "ariasolis",
-    val bio: String = "Visual storyteller & product designer exploring golden-hour architecture, spatial audio, and Parallel Worlds.",
-    val postsCount: Int = 48,
-    val followersLabel: String = "14.2K",
-    val followingCount: Int = 312,
-    val isVerified: Boolean = true,
-    val interests: List<String> = listOf("Golden Hour", "Architecture", "Spatial Sound", "Parallel Worlds", "Film Photo"),
+    val displayName: String = "",
+    val username: String = "",
+    val bio: String = "Human creator on ORBIT.",
+    val postsCount: Int = 0,
+    val followersLabel: String = "0",
+    val followingCount: Int = 0,
+    val isVerified: Boolean = false,
+    val interests: List<String> = listOf("Photography", "Creative Tech", "Sound", "Design"),
 )
 
 class OrbitShowcaseState {
@@ -82,81 +86,33 @@ class OrbitShowcaseState {
     var profile by mutableStateOf(ShowcaseProfile())
         private set
 
+    val isUserRegistered: Boolean
+        get() = profile.username.isNotBlank()
+
+    // Strictly human-only: Stories list starts only with the active human's story creator circle
     val stories = mutableStateListOf(
-        ShowcaseStory("s0", "Your Orbit", "Add", R.drawable.img_feed_sunset_studio_1796741247716, isSelf = true),
-        ShowcaseStory("s1", "Sunset Club", "World", R.drawable.img_orbit_sunset_city_1796741245343, isCommunity = true),
-        ShowcaseStory("s2", "Maya Lin", "Live", R.drawable.img_feed_neon_dusk_1796741247576),
-        ShowcaseStory("s3", "Kai Vance", "Photo", R.drawable.img_parallel_worlds_banner_1796741246578),
-        ShowcaseStory("s4", "Design Lab", "Circle", R.drawable.img_profile_sunset_header_1796741246747, isCommunity = true),
-        ShowcaseStory("s5", "Nora Hayes", "Audio", null),
+        ShowcaseStory("self", "Your Orbit", "Add", null, isSelf = true)
     )
 
-    val feedPosts = mutableStateListOf(
-        ShowcasePost(
-            id = "p1",
-            authorName = "Maya Lin",
-            username = "mayalin",
-            isVerified = true,
-            timestamp = "14m ago",
-            caption = "Golden hour hit the terracotta arches just right today. Nothing beats building together in open-air spaces as the skyline turns coral. #GoldenHour #OrbitStudio",
-            imageRes = R.drawable.img_feed_sunset_studio_1796741247716,
-            worldTag = "Architecture & Light",
-            likes = 1284,
-            comments = 64,
-            isLiked = true,
-            sampleComments = listOf(
-                "kai_v" to "The light through those concrete arches is unreal.",
-                "ariasolis" to "Save me a seat by the olive tree next Friday!"
-            )
-        ),
-        ShowcasePost(
-            id = "p2",
-            authorName = "Kai Vance",
-            username = "kaivance",
-            isVerified = true,
-            timestamp = "1h ago",
-            caption = "Tonight's vinyl listening session at Dusk Lounge — spinning warm ambient synth records under coral pendant glow. Drop your favorite late-evening track below.",
-            imageRes = R.drawable.img_feed_neon_dusk_1796741247576,
-            worldTag = "Soundscapes",
-            likes = 892,
-            comments = 41,
-            sampleComments = listOf(
-                "nora.h" to "Adding Boards of Canada to the queue right now."
-            )
-        ),
-        ShowcasePost(
-            id = "p3",
-            authorName = "Parallel Worlds",
-            username = "parallelworlds",
-            isVerified = true,
-            timestamp = "3h ago",
-            caption = "New branched conversation open: How will spatial computing reshape creative studios over the next 5 years? Explore 4 distinct perspectives inside the World.",
-            imageRes = R.drawable.img_parallel_worlds_banner_1796741246578,
-            worldTag = "Parallel Worlds",
-            likes = 2140,
-            comments = 188,
-            isBookmarked = true,
-            sampleComments = listOf(
-                "elena_r" to "Tactile collaboration matters way more than headsets alone."
-            )
-        ),
-    )
+    // Strictly human-only: Feed posts list contains ONLY genuine human-created posts. No bots or fake seeds.
+    val feedPosts = mutableStateListOf<ShowcasePost>()
 
+    // Real topical communities for human creators
     val communities = mutableStateListOf(
         ShowcaseCommunity(
             id = "c1",
             name = "Golden Hour Collective",
             category = "Photography",
-            membersLabel = "28.4K members",
+            membersLabel = "Open Community",
             tagline = "Chasing twilight horizons, warm film tones, and urban light.",
             coverRes = R.drawable.img_feed_sunset_studio_1796741247716,
-            joined = true
+            joined = false
         ),
         ShowcaseCommunity(
             id = "c2",
             name = "Nocturne Vinyl & Sound",
             category = "Music",
-            membersLabel = "19.1K members",
+            membersLabel = "Open Community",
             tagline = "Listening bars, analog synths, and late-night creative playlists.",
             coverRes = R.drawable.img_feed_neon_dusk_1796741247576,
             joined = false
@@ -165,81 +121,110 @@ class OrbitShowcaseState {
             id = "c3",
             name = "Future Skyline Architects",
             category = "Design",
-            membersLabel = "42.0K members",
+            membersLabel = "Open Community",
             tagline = "Sustainable cities, warm materials, and human-centered spaces.",
             coverRes = R.drawable.img_orbit_sunset_city_1796741245343,
             joined = false
         ),
     )
 
-    val inboxItems = mutableStateListOf(
-        ShowcaseInboxItem(
-            id = "i1",
-            name = "Maya Lin",
-            handle = "@mayalin",
-            preview = "Sent you the sunset rooftop film scans — check frame 12!",
-            timestamp = "2m",
-            unreadCount = 2,
-            avatarRes = R.drawable.img_feed_sunset_studio_1796741247716
-        ),
-        ShowcaseInboxItem(
-            id = "i2",
-            name = "Kai Vance",
-            handle = "@kaivance",
-            preview = "Are you joining the Parallel Worlds audio room at 8 PM?",
-            timestamp = "18m",
-            unreadCount = 1,
-            avatarRes = R.drawable.img_feed_neon_dusk_1796741247576
-        ),
-        ShowcaseInboxItem(
-            id = "n1",
-            name = "Nora Hayes",
-            handle = "@norahayes",
-            preview = "Liked your sunset studio photo and bookmarked it",
-            timestamp = "42m",
-            unreadCount = 1,
-            isNotification = true
-        ),
-        ShowcaseInboxItem(
-            id = "i3",
-            name = "Design Lab Circle",
-            handle = "@designlab",
-            preview = "Elena: Let's lock the warm cream card radius at 24dp.",
-            timestamp = "1h",
-            unreadCount = 0,
-            avatarRes = R.drawable.img_profile_sunset_header_1796741246747
-        ),
-        ShowcaseInboxItem(
-            id = "n2",
-            name = "Parallel Worlds",
-            handle = "@parallelworlds",
-            preview = "Your perspective branch received 24 new upvotes today",
-            timestamp = "3h",
-            unreadCount = 0,
-            isNotification = true,
-            avatarRes = R.drawable.img_parallel_worlds_banner_1796741246578
-        ),
-        ShowcaseInboxItem(
-            id = "i4",
-            name = "Soren Sato",
-            handle = "@sorensato",
-            preview = "Loved the gradient palette on your latest concept.",
-            timestamp = "5h",
-            unreadCount = 0
-        ),
-    )
+    // Strictly human-only: Inbox conversations and notifications contain ONLY real interactions.
+    val inboxItems = mutableStateListOf<ShowcaseInboxItem>()
 
-    val profileGridImages = listOf(
-        R.drawable.img_feed_sunset_studio_1796741247716,
-        R.drawable.img_feed_neon_dusk_1796741247576,
-        R.drawable.img_orbit_sunset_city_1796741245343,
-        R.drawable.img_parallel_worlds_banner_1796741246578,
-        R.drawable.img_profile_sunset_header_1796741246747,
-        R.drawable.img_feed_sunset_studio_1796741247716,
-    )
+    // Profile photo moments published by this authentic user
+    val profileGridImages = mutableStateListOf<Int>()
+    val profileGridUris = mutableStateListOf<String>()
 
     val unreadTotal: Int
         get() = inboxItems.sumOf { it.unreadCount }
+
+    fun initializeFromContext(context: Context) {
+        OrbitDataSanitizer.performDatabaseCleanupAndBackup(context)
+        val storage = OrbitHumanStorage(context)
+        val lastUser = storage.getLastLoggedInUsername()
+        if (!lastUser.isNullOrBlank()) {
+            val savedState = storage.loadAccount(lastUser)
+            if (savedState != null) {
+                applyLoadedAccount(savedState)
+            }
+        }
+    }
+
+    fun signInOrRegisterHuman(inputName: String, context: Context): Boolean {
+        val cleanName = inputName.trim()
+        if (cleanName.length < 2) return false
+
+        val storage = OrbitHumanStorage(context)
+        val existing = storage.findUserByDisplayNameOrHandle(cleanName)
+
+        if (existing != null) {
+            applyLoadedAccount(existing)
+            storage.setLastLoggedInUsername(existing.profile.username)
+        } else {
+            val asciiSlug = cleanName.lowercase().replace(Regex("[^a-z0-9_]"), "").take(24)
+            val handle = asciiSlug.ifEmpty {
+                "user_${cleanName.hashCode().toUInt().toString(16)}"
+            }
+            val newProfile = ShowcaseProfile(
+                displayName = cleanName,
+                username = handle,
+                bio = "Human creator on ORBIT.",
+                postsCount = 0,
+                followersLabel = "0",
+                followingCount = 0,
+                isVerified = false,
+                interests = listOf("Photography", "Creative Tech", "Sound", "Design")
+            )
+            profile = newProfile
+            feedPosts.clear()
+            inboxItems.clear()
+            profileGridImages.clear()
+            profileGridUris.clear()
+            for (i in communities.indices) {
+                communities[i] = communities[i].copy(joined = false)
+            }
+
+            stories.clear()
+            stories.add(ShowcaseStory("self", "Your Orbit", "Add", null, isSelf = true))
+
+            storage.saveAccount(
+                profile = newProfile,
+                posts = emptyList(),
+                inbox = emptyList(),
+                photoUris = emptyList(),
+                joinedCommunityIds = emptySet()
+            )
+            storage.setLastLoggedInUsername(newProfile.username)
+        }
+
+        navigateTo(OrbitDestination.HOME)
+        return true
+    }
+
+    private fun applyLoadedAccount(saved: OrbitHumanStorage.StoredHumanState) {
+        profile = saved.profile
+        feedPosts.clear()
+        feedPosts.addAll(saved.posts)
+        inboxItems.clear()
+        inboxItems.addAll(saved.inbox)
+        profileGridUris.clear()
+        profileGridUris.addAll(saved.photoUris)
+
+        profileGridImages.clear()
+        saved.posts.forEach { p ->
+            if (p.imageRes != null && !profileGridImages.contains(p.imageRes)) {
+                profileGridImages.add(p.imageRes)
+            }
+        }
+
+        for (i in communities.indices) {
+            val c = communities[i]
+            communities[i] = c.copy(joined = c.id in saved.joinedCommunityIds)
+        }
+
+        stories.clear()
+        stories.add(ShowcaseStory("self", "Your Orbit", "Add", null, isSelf = true))
+    }
 
     fun navigateTo(dest: OrbitDestination) {
         if (dest == OrbitDestination.CREATE) {
@@ -255,7 +240,7 @@ class OrbitShowcaseState {
         currentDestination = OrbitDestination.INBOX
     }
 
-    fun toggleLike(postId: String) {
+    fun toggleLike(postId: String, context: Context? = null) {
         val idx = feedPosts.indexOfFirst { it.id == postId }
         if (idx >= 0) {
             val post = feedPosts[idx]
@@ -264,18 +249,20 @@ class OrbitShowcaseState {
                 isLiked = next,
                 likes = if (next) post.likes + 1 else (post.likes - 1).coerceAtLeast(0)
             )
+            persistCurrentState(context)
         }
     }
 
-    fun toggleBookmark(postId: String) {
+    fun toggleBookmark(postId: String, context: Context? = null) {
         val idx = feedPosts.indexOfFirst { it.id == postId }
         if (idx >= 0) {
             val post = feedPosts[idx]
             feedPosts[idx] = post.copy(isBookmarked = !post.isBookmarked)
+            persistCurrentState(context)
         }
     }
 
-    fun addComment(postId: String, text: String) {
+    fun addComment(postId: String, text: String, context: Context? = null) {
         val clean = text.trim()
         if (clean.isEmpty()) return
         val idx = feedPosts.indexOfFirst { it.id == postId }
@@ -283,24 +270,44 @@ class OrbitShowcaseState {
             val post = feedPosts[idx]
             feedPosts[idx] = post.copy(
                 comments = post.comments + 1,
-                sampleComments = post.sampleComments + (profile.username to clean)
+                sampleComments = post.sampleComments + (profile.username.ifEmpty { "human" } to clean)
             )
+            persistCurrentState(context)
         }
     }
 
-    fun toggleJoinCommunity(communityId: String) {
+    fun toggleJoinCommunity(communityId: String, context: Context? = null) {
         val idx = communities.indexOfFirst { it.id == communityId }
         if (idx >= 0) {
             val c = communities[idx]
             communities[idx] = c.copy(joined = !c.joined)
+            persistCurrentState(context)
         }
     }
 
-    fun markInboxRead(itemId: String) {
+    fun markInboxRead(itemId: String, context: Context? = null) {
         val idx = inboxItems.indexOfFirst { it.id == itemId }
         if (idx >= 0) {
             inboxItems[idx] = inboxItems[idx].copy(unreadCount = 0)
+            persistCurrentState(context)
         }
+    }
+
+    fun sendDirectMessage(recipient: String, messageText: String, context: Context? = null) {
+        val cleanRecipient = recipient.trim().removePrefix("@")
+        val cleanMsg = messageText.trim()
+        if (cleanRecipient.isEmpty() || cleanMsg.isEmpty()) return
+
+        val item = ShowcaseInboxItem(
+            id = "msg_${System.currentTimeMillis()}",
+            name = cleanRecipient,
+            handle = "@${cleanRecipient.lowercase()}",
+            preview = "You: $cleanMsg",
+            timestamp = "Just now",
+            unreadCount = 0
+        )
+        inboxItems.add(0, item)
+        persistCurrentState(context)
     }
 
     fun publishNewPost(
@@ -309,24 +316,43 @@ class OrbitShowcaseState {
         audience: String,
         @DrawableRes previewRes: Int?,
         pickedUri: String?,
+        pollOptions: List<String> = emptyList(),
+        context: Context? = null,
     ) {
+        val authorDisplayName = profile.displayName.ifBlank { "Human Creator" }
+        val authorUsername = profile.username.ifBlank { "creator" }
+        val cleanPollOptions = if (modeLabel == "Poll") {
+            pollOptions.map { it.trim() }.filter { it.isNotEmpty() }
+        } else {
+            emptyList()
+        }
+
         val newPost = ShowcasePost(
             id = "p_${System.currentTimeMillis()}",
-            authorName = profile.displayName,
-            username = profile.username,
+            authorName = authorDisplayName,
+            username = authorUsername,
             isVerified = profile.isVerified,
             timestamp = "Just now",
-            caption = text.ifBlank { "Shared a $modeLabel in $audience" },
+            caption = text.trim().ifBlank { "Shared a $modeLabel in $audience" },
             imageRes = if (pickedUri == null) previewRes else null,
             imageUri = pickedUri,
             worldTag = if (modeLabel == "Room" || modeLabel == "Poll") "$modeLabel • $audience" else audience,
-            likes = 1,
+            likes = 0,
             comments = 0,
             isLiked = false,
-            isBookmarked = false
+            isBookmarked = false,
+            pollOptions = cleanPollOptions
         )
         feedPosts.add(0, newPost)
-        profile = profile.copy(postsCount = profile.postsCount + 1)
+
+        if (pickedUri != null) {
+            profileGridUris.add(0, pickedUri)
+        } else if (previewRes != null) {
+            profileGridImages.add(0, previewRes)
+        }
+
+        profile = profile.copy(postsCount = feedPosts.size)
+        persistCurrentState(context)
         currentDestination = OrbitDestination.HOME
     }
 
@@ -335,12 +361,37 @@ class OrbitShowcaseState {
         username: String,
         bio: String,
         interests: List<String>,
+        context: Context? = null,
     ) {
+        val cleanDisplay = displayName.trim().ifEmpty { profile.displayName }
+        val cleanUsername = username.trim().lowercase().replace(Regex("[^a-z0-9_.]"), "").ifEmpty { profile.username }
         profile = profile.copy(
-            displayName = displayName.trim().ifEmpty { profile.displayName },
-            username = username.trim().lowercase().replace(Regex("[^a-z0-9_.]"), "").ifEmpty { profile.username },
+            displayName = cleanDisplay,
+            username = cleanUsername,
             bio = bio.trim(),
             interests = interests.ifEmpty { profile.interests }
         )
+        // Update author info on posts authored by this user so UI stays consistent
+        for (i in feedPosts.indices) {
+            feedPosts[i] = feedPosts[i].copy(
+                authorName = cleanDisplay,
+                username = cleanUsername
+            )
+        }
+        persistCurrentState(context)
+    }
+
+    private fun persistCurrentState(context: Context?) {
+        if (context == null || profile.username.isBlank()) return
+        try {
+            val storage = OrbitHumanStorage(context)
+            storage.saveAccount(
+                profile = profile,
+                posts = feedPosts.toList(),
+                inbox = inboxItems.toList(),
+                photoUris = profileGridUris.toList(),
+                joinedCommunityIds = communities.filter { it.joined }.map { it.id }.toSet()
+            )
+        } catch (_: Exception) {}
     }
 }

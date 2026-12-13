@@ -36,13 +36,23 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,9 +86,19 @@ import com.example.ui.theme.OrbitWarmInkMuted
 
 @Composable
 fun OrbitWelcomeScreen(
-    onGetStarted: () -> Unit,
-    onSignIn: () -> Unit,
+    currentRegisteredName: String,
+    onContinueWithName: (String) -> Unit,
 ) {
+    var showNamePrompt by remember { mutableStateOf(false) }
+    var inputName by rememberSaveable { mutableStateOf(currentRegisteredName) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(currentRegisteredName) {
+        if (inputName.isBlank() && currentRegisteredName.isNotBlank()) {
+            inputName = currentRegisteredName
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -121,9 +141,10 @@ fun OrbitWelcomeScreen(
                 border = BorderStroke(1.dp, OrbitPeach.copy(alpha = 0.35f))
             ) {
                 Text(
-                    text = "A NEW SOCIAL HORIZON",
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp),
+                    text = "STRICTLY HUMAN-ONLY PLATFORM",
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp),
                     color = OrbitPeach,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
                 )
             }
@@ -160,7 +181,10 @@ fun OrbitWelcomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Share your sunlit moments, explore Parallel Worlds, and build creative Circles.",
+                    text = if (currentRegisteredName.isNotBlank())
+                        "Welcome back, $currentRegisteredName. Ready to step into your orbit?"
+                    else
+                        "Authentic human connections, zero AI bots, and vibrant community worlds.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = OrbitCreamInkMuted,
                     textAlign = TextAlign.Center,
@@ -186,21 +210,27 @@ fun OrbitWelcomeScreen(
                                 listOf(OrbitSunsetOrange, OrbitCoral, OrbitSoftPink)
                             )
                         )
-                        .clickable(onClick = onGetStarted)
+                        .clickable {
+                            if (currentRegisteredName.isNotBlank()) {
+                                onContinueWithName(currentRegisteredName)
+                            } else {
+                                showNamePrompt = true
+                            }
+                        }
                         .testTag("welcome_get_started_button"),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Get Started",
+                        text = if (currentRegisteredName.isNotBlank()) "Enter Orbit" else "Get Started",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
                 }
 
-                // Subtle Sign In option
+                // Subtle Sign In option / Switch account
                 Surface(
-                    onClick = onSignIn,
+                    onClick = { showNamePrompt = true },
                     shape = RoundedCornerShape(28.dp),
                     color = OrbitMidnightElevated.copy(alpha = 0.84f),
                     border = BorderStroke(1.dp, OrbitPeach.copy(alpha = 0.35f)),
@@ -211,7 +241,7 @@ fun OrbitWelcomeScreen(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
-                            text = "Sign In",
+                            text = if (currentRegisteredName.isNotBlank()) "Switch Account" else "Sign In with Name",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = OrbitCreamInk
@@ -219,6 +249,85 @@ fun OrbitWelcomeScreen(
                     }
                 }
             }
+        }
+
+        // Frictionless Name-Only Account Creation & Sign-In Dialog
+        if (showNamePrompt) {
+            AlertDialog(
+                onDismissRequest = { showNamePrompt = false },
+                containerColor = OrbitMidnightElevated,
+                titleContentColor = OrbitCreamInk,
+                textContentColor = OrbitCreamInk,
+                shape = RoundedCornerShape(26.dp),
+                title = {
+                    Text(
+                        text = "Join ORBIT",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = OrbitCreamInk
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "A strictly human-only platform. Enter your name to create your account or open an existing one — no password or email required.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = OrbitCreamInkMuted
+                        )
+                        OutlinedTextField(
+                            value = inputName,
+                            onValueChange = {
+                                inputName = it
+                                errorMessage = null
+                            },
+                            label = { Text("Your Name", color = OrbitPeach) },
+                            placeholder = { Text("e.g. Sarah Chen", color = OrbitCreamInkMuted) },
+                            singleLine = true,
+                            isError = errorMessage != null,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = OrbitCreamInk,
+                                unfocusedTextColor = OrbitCreamInk,
+                                focusedBorderColor = OrbitSunsetOrange,
+                                unfocusedBorderColor = OrbitMidnightOutline,
+                                errorBorderColor = OrbitCoral
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("welcome_name_input")
+                        )
+                        if (errorMessage != null) {
+                            Text(
+                                text = errorMessage!!,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = OrbitCoral
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            val clean = inputName.trim()
+                            if (clean.length < 2) {
+                                errorMessage = "Please enter your name (at least 2 letters)."
+                            } else {
+                                showNamePrompt = false
+                                onContinueWithName(clean)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = OrbitSunsetOrange),
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.testTag("welcome_continue_button")
+                    ) {
+                        Text("Continue", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showNamePrompt = false }) {
+                        Text("Cancel", color = OrbitCreamInkMuted)
+                    }
+                }
+            )
         }
     }
 }

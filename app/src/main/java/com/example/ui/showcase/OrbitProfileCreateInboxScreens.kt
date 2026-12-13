@@ -1,5 +1,6 @@
 package com.example.ui.showcase
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,12 +40,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.HowToVote
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Videocam
@@ -77,9 +81,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -112,9 +118,11 @@ import com.example.ui.theme.OrbitWarmInkMuted
 fun OrbitProfileScreen(
     state: OrbitShowcaseState,
 ) {
+    val context = LocalContext.current
     val profile = state.profile
     var showEditDialog by remember { mutableStateOf(false) }
     var zoomedImageRes by remember { mutableStateOf<Int?>(null) }
+    var zoomedImageUri by remember { mutableStateOf<String?>(null) }
 
     Box(
         modifier = Modifier
@@ -168,8 +176,7 @@ fun OrbitProfileScreen(
                             modifier = Modifier.padding(2.dp)
                         ) {
                             OrbitOrbitalAvatar(
-                                displayName = profile.displayName,
-                                drawableRes = R.drawable.img_feed_sunset_studio_1796741247716,
+                                displayName = profile.displayName.ifEmpty { "Orbit" },
                                 size = 86.dp,
                                 hasActiveRing = true
                             )
@@ -206,7 +213,7 @@ fun OrbitProfileScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = profile.displayName,
+                            text = profile.displayName.ifEmpty { "Human Member" },
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                             color = OrbitWarmInk
@@ -221,14 +228,14 @@ fun OrbitProfileScreen(
                         }
                     }
                     Text(
-                        text = "@${profile.username}",
+                        text = "@${profile.username.ifEmpty { "member" }}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = OrbitCoral,
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = profile.bio,
+                        text = profile.bio.ifEmpty { "Human creator on ORBIT." },
                         style = MaterialTheme.typography.bodyMedium,
                         color = OrbitWarmInkMuted
                     )
@@ -251,7 +258,7 @@ fun OrbitProfileScreen(
                             .padding(vertical = 16.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        ProfileStatColumn("${profile.postsCount}", "Posts")
+                        ProfileStatColumn("${state.feedPosts.size}", "Posts")
                         ProfileStatColumn(profile.followersLabel, "Followers")
                         ProfileStatColumn("${profile.followingCount}", "Following")
                     }
@@ -287,12 +294,13 @@ fun OrbitProfileScreen(
                 }
             }
 
-            // Photo Grid Heading + 3-column Photo Grid
+            // Photo Grid Heading + 3-column Photo Grid or Clean Empty State
             item {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    val totalMoments = state.profileGridImages.size + state.profileGridUris.size
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -305,33 +313,85 @@ fun OrbitProfileScreen(
                             color = OrbitWarmInk
                         )
                         Text(
-                            text = "${state.profileGridImages.size} moments",
+                            text = "$totalMoments moments",
                             style = MaterialTheme.typography.labelMedium,
                             color = OrbitWarmInkMuted
                         )
                     }
 
-                    val rows = state.profileGridImages.chunked(3)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        rows.forEach { rowItems ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    if (totalMoments == 0) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = OrbitCreamCard,
+                            border = BorderStroke(1.dp, OrbitCreamOutline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(28.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                rowItems.forEach { resId ->
-                                    Image(
-                                        painter = painterResource(id = resId),
-                                        contentDescription = "Profile gallery photo",
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .aspectRatio(1f)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .clickable { zoomedImageRes = resId },
-                                        contentScale = ContentScale.Crop
-                                    )
-                                }
-                                repeat(3 - rowItems.size) {
-                                    Spacer(Modifier.weight(1f))
+                                Icon(
+                                    imageVector = Icons.Outlined.Image,
+                                    contentDescription = null,
+                                    tint = OrbitSunsetOrange,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                                Text(
+                                    text = "No shared moments yet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = OrbitWarmInk
+                                )
+                                Text(
+                                    text = "Photos and visual perspectives you publish will appear here in your orbit gallery.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = OrbitWarmInkMuted,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
+                        val allDrawables = state.profileGridImages.toList()
+                        val allUris = state.profileGridUris.toList()
+                        val totalItems = allDrawables.size + allUris.size
+                        val rows = (0 until totalItems).chunked(3)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rows.forEach { rowIndices ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    rowIndices.forEach { idx ->
+                                        if (idx < allDrawables.size) {
+                                            val resId = allDrawables[idx]
+                                            Image(
+                                                painter = painterResource(id = resId),
+                                                contentDescription = "Profile gallery photo",
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .aspectRatio(1f)
+                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .clickable { zoomedImageRes = resId },
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        } else {
+                                            val uriStr = allUris[idx - allDrawables.size]
+                                            AsyncImage(
+                                                model = uriStr,
+                                                contentDescription = "Profile gallery photo",
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .aspectRatio(1f)
+                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .clickable { zoomedImageUri = uriStr },
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        }
+                                    }
+                                    repeat(3 - rowIndices.size) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
@@ -391,7 +451,7 @@ fun OrbitProfileScreen(
                 Button(
                     onClick = {
                         val tags = interestsInput.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(8)
-                        state.updateProfile(nameInput, userInput, bioInput, tags)
+                        state.updateProfile(nameInput, userInput, bioInput, tags, context)
                         showEditDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = OrbitCoral)
@@ -405,24 +465,42 @@ fun OrbitProfileScreen(
         )
     }
 
-    if (zoomedImageRes != null) {
+    if (zoomedImageRes != null || zoomedImageUri != null) {
         AlertDialog(
-            onDismissRequest = { zoomedImageRes = null },
+            onDismissRequest = {
+                zoomedImageRes = null
+                zoomedImageUri = null
+            },
             containerColor = OrbitMidnight,
             text = {
-                Image(
-                    painter = painterResource(id = zoomedImageRes!!),
-                    contentDescription = "Zoomed gallery photo",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(300.dp)
-                        .clip(RoundedCornerShape(20.dp)),
-                    contentScale = ContentScale.Crop
-                )
+                if (zoomedImageUri != null) {
+                    AsyncImage(
+                        model = zoomedImageUri,
+                        contentDescription = "Zoomed gallery photo",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(300.dp)
+                            .clip(RoundedCornerShape(20.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                } else if (zoomedImageRes != null) {
+                    Image(
+                        painter = painterResource(id = zoomedImageRes!!),
+                        contentDescription = "Zoomed gallery photo",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(300.dp)
+                            .clip(RoundedCornerShape(20.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                }
             },
             confirmButton = {
                 Button(
-                    onClick = { zoomedImageRes = null },
+                    onClick = {
+                        zoomedImageRes = null
+                        zoomedImageUri = null
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = OrbitSunsetOrange)
                 ) {
                     Text("Done")
@@ -456,21 +534,31 @@ private fun ProfileStatColumn(value: String, label: String) {
 @Composable
 fun OrbitCreatePostScreen(
     onBack: () -> Unit,
-    onNextPublish: (text: String, mode: String, audience: String, previewRes: Int?, pickedUri: String?) -> Unit,
+    onNextPublish: (text: String, mode: String, audience: String, previewRes: Int?, pickedUri: String?, pollOptions: List<String>) -> Unit,
 ) {
+    val context = LocalContext.current
     var postText by rememberSaveable { mutableStateOf("") }
     var selectedMode by rememberSaveable { mutableStateOf("Photo") }
     var selectedAudience by rememberSaveable { mutableStateOf("Public") }
     var audienceMenuExpanded by remember { mutableStateOf(false) }
-    var previewDrawable by remember { mutableStateOf<Int?>(R.drawable.img_feed_sunset_studio_1796741247716) }
+    var previewDrawable by remember { mutableStateOf<Int?>(null) }
     var pickedPhotoUri by remember { mutableStateOf<String?>(null) }
-    val pollChoices = remember { mutableStateListOf("Terracotta Studio", "Twilight Listening Bar") }
+    val pollChoices = remember { mutableStateListOf("Option A", "Option B") }
 
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
             pickedPhotoUri = uri.toString()
         }
     }
+
+    val canPublish = postText.isNotBlank() || pickedPhotoUri != null ||
+        (selectedMode == "Poll" && pollChoices.any { it.isNotBlank() })
 
     Box(
         modifier = Modifier
@@ -510,8 +598,16 @@ fun OrbitCreatePostScreen(
 
                 Button(
                     onClick = {
-                        onNextPublish(postText, selectedMode, selectedAudience, previewDrawable, pickedPhotoUri)
+                        onNextPublish(
+                            postText,
+                            selectedMode,
+                            selectedAudience,
+                            previewDrawable,
+                            pickedPhotoUri,
+                            if (selectedMode == "Poll") pollChoices.toList() else emptyList()
+                        )
                     },
+                    enabled = canPublish,
                     shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = OrbitCoral,
@@ -596,20 +692,17 @@ fun OrbitCreatePostScreen(
             // Photo, Video, Poll, Room Options
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val modes = listOf(
-                    Triple("Photo", Icons.Outlined.Image, R.drawable.img_feed_sunset_studio_1796741247716),
-                    Triple("Video", Icons.Outlined.Videocam, R.drawable.img_feed_neon_dusk_1796741247576),
-                    Triple("Poll", Icons.Outlined.HowToVote, null),
-                    Triple("Room", Icons.Outlined.GraphicEq, R.drawable.img_parallel_worlds_banner_1796741246578),
+                    "Photo" to Icons.Outlined.Image,
+                    "Video" to Icons.Outlined.Videocam,
+                    "Poll" to Icons.Outlined.HowToVote,
+                    "Room" to Icons.Outlined.GraphicEq,
                 )
-                items(modes) { (mode, icon, defaultRes) ->
+                items(modes) { (mode, icon) ->
                     val active = selectedMode == mode
                     Surface(
                         onClick = {
                             selectedMode = mode
-                            previewDrawable = defaultRes
-                            if (mode == "Photo") {
-                                // Keep sample visual ready and let user tap media card to pick from device
-                            }
+                            previewDrawable = null
                         },
                         shape = RoundedCornerShape(18.dp),
                         color = if (active) OrbitMidnight else OrbitCreamCard,
@@ -695,20 +788,58 @@ fun OrbitCreatePostScreen(
                                 contentScale = ContentScale.Crop
                             )
                         }
+                        else -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = OrbitPeachSoft,
+                                    modifier = Modifier.size(54.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Image,
+                                            contentDescription = null,
+                                            tint = OrbitSunsetOrange,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = if (selectedMode == "Video") "Tap to choose a video" else "Tap to choose a photo",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = OrbitWarmInk
+                                )
+                                Text(
+                                    text = "Select genuine media from your device gallery",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OrbitWarmInkMuted
+                                )
+                            }
+                        }
                     }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = OrbitMidnight.copy(alpha = 0.78f),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(14.dp)
-                    ) {
-                        Text(
-                            text = if (selectedMode == "Room") "Live Audio Room Preview" else "Tap to choose from gallery",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = OrbitPeach,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                    if (pickedPhotoUri != null || previewDrawable != null) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = OrbitMidnight.copy(alpha = 0.78f),
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(14.dp)
+                        ) {
+                            Text(
+                                text = "Tap to change media",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = OrbitPeach,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -724,6 +855,7 @@ fun OrbitCreatePostScreen(
 fun OrbitInboxScreen(
     state: OrbitShowcaseState,
 ) {
+    val context = LocalContext.current
     var selectedTab by rememberSaveable(state.inboxInitialTab) { mutableIntStateOf(state.inboxInitialTab) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -853,91 +985,153 @@ fun OrbitInboxScreen(
                 }
             }
 
-            // Conversation & Notification List
-            items(filteredItems, key = { it.id }) { item ->
-                val hasUnread = item.unreadCount > 0
-                Surface(
-                    onClick = {
-                        state.markInboxRead(item.id)
-                        activeChatItem = item
-                    },
-                    shape = RoundedCornerShape(22.dp),
-                    color = if (hasUnread) OrbitMidnightElevated else OrbitMidnightSurface,
-                    border = BorderStroke(
-                        1.dp,
-                        if (hasUnread) OrbitSunsetOrange.copy(alpha = 0.45f) else OrbitMidnightOutline.copy(alpha = 0.7f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            // Conversation & Notification List or Human-Only Empty State
+            if (filteredItems.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = OrbitMidnightElevated,
+                        border = BorderStroke(1.dp, OrbitMidnightOutline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        Box {
-                            OrbitOrbitalAvatar(
-                                displayName = item.name,
-                                drawableRes = item.avatarRes,
-                                size = 48.dp,
-                                hasActiveRing = hasUnread
+                        Column(
+                            modifier = Modifier.padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = when (selectedTab) {
+                                    1 -> Icons.Outlined.ChatBubbleOutline
+                                    2 -> Icons.Outlined.Notifications
+                                    else -> Icons.Outlined.MailOutline
+                                },
+                                contentDescription = null,
+                                tint = OrbitPeach,
+                                modifier = Modifier.size(42.dp)
                             )
-                            if (hasUnread) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .size(11.dp)
-                                        .clip(CircleShape)
-                                        .background(OrbitCoral)
-                                )
+                            Text(
+                                text = when (selectedTab) {
+                                    1 -> "No messages yet"
+                                    2 -> "You're all caught up"
+                                    else -> "Your inbox is clear"
+                                },
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = OrbitCreamInk,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = when (selectedTab) {
+                                    1 -> "ORBIT has zero AI bots or fake conversations. Tap the new message button to start an authentic conversation with another creator."
+                                    2 -> "Real notifications from fellow members who connect with you will appear here."
+                                    else -> "No messages or notifications yet. Connect with real people across ORBIT."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = OrbitCreamInkMuted,
+                                textAlign = TextAlign.Center
+                            )
+                            if (selectedTab != 2) {
+                                Button(
+                                    onClick = { showComposeDialog = true },
+                                    colors = ButtonDefaults.buttonColors(containerColor = OrbitSunsetOrange),
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("New Message", fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
-
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = item.name,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.SemiBold,
-                                    color = OrbitCreamInk
-                                )
-                                Text(
-                                    text = item.timestamp,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (hasUnread) OrbitPeach else OrbitCreamInkMuted
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = item.preview,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (hasUnread) OrbitCreamInk else OrbitCreamInkMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
+                    }
+                }
+            } else {
+                items(filteredItems, key = { it.id }) { item ->
+                    val hasUnread = item.unreadCount > 0
+                    Surface(
+                        onClick = {
+                            state.markInboxRead(item.id, context)
+                            activeChatItem = item
+                        },
+                        shape = RoundedCornerShape(22.dp),
+                        color = if (hasUnread) OrbitMidnightElevated else OrbitMidnightSurface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (hasUnread) OrbitSunsetOrange.copy(alpha = 0.45f) else OrbitMidnightOutline.copy(alpha = 0.7f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box {
+                                OrbitOrbitalAvatar(
+                                    displayName = item.name,
+                                    drawableRes = item.avatarRes,
+                                    size = 48.dp,
+                                    hasActiveRing = hasUnread
                                 )
                                 if (hasUnread) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = OrbitCoral
-                                    ) {
-                                        Text(
-                                            text = "${item.unreadCount}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(11.dp)
+                                            .clip(CircleShape)
+                                            .background(OrbitCoral)
+                                    )
+                                }
+                            }
+
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = item.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = if (hasUnread) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = OrbitCreamInk
+                                    )
+                                    Text(
+                                        text = item.timestamp,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (hasUnread) OrbitPeach else OrbitCreamInkMuted
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = item.preview,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (hasUnread) OrbitCreamInk else OrbitCreamInkMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (hasUnread) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = OrbitCoral
+                                        ) {
+                                            Text(
+                                                text = "${item.unreadCount}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color.White,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -996,6 +1190,7 @@ fun OrbitInboxScreen(
                                     timestamp = "Now",
                                     unreadCount = 0
                                 )
+                                state.markInboxRead(item.id, context)
                             }
                         }
                         activeChatItem = null
@@ -1051,17 +1246,7 @@ fun OrbitInboxScreen(
                 Button(
                     onClick = {
                         if (recipient.isNotBlank() && body.isNotBlank()) {
-                            state.inboxItems.add(
-                                0,
-                                ShowcaseInboxItem(
-                                    id = "msg_${System.currentTimeMillis()}",
-                                    name = recipient.trim().removePrefix("@"),
-                                    handle = "@${recipient.trim().lowercase().removePrefix("@")}",
-                                    preview = "You: ${body.trim()}",
-                                    timestamp = "Now",
-                                    unreadCount = 0
-                                )
-                            )
+                            state.sendDirectMessage(recipient, body, context)
                         }
                         showComposeDialog = false
                     },
